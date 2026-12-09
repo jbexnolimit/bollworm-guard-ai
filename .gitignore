@@ -1,0 +1,67 @@
+# Python environments and generated files
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Datasets and generated training outputs
+DataSet-1/
+DataSet-1-detection/
+DataSet-1-two-class/
+runs/
+yolov8n.pt
+
+# Local datasets and data assets pending redistribution review
+data/
+
+# Large video assets pending redistribution review
+data/videos/
+
+# Local backups and temporary files
+backups/
+docs-backup-*/
+refactor-backup-*/
+tmp/
+*.bak
+*.bak.*
+*.bak-*
+*.backup
+*.backup-*
+*.before-*
+*.phase*-backup
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Accidental empty artifacts from terminal/device commands
+/0:
+/WSL
+/usbipd
+# Historical source snapshots; keep only the current source files
+src/*.before-*
+src/*.phase*-backup
+src/*.safety-backup-*
+src/*.backup-*
+src/*.backup-hardware-*
+# Public repository exclusions pending review
+models/*.pt
+documentation_examples/
+/BollwormGuardAI_Research_Project_Documentation*.docx
+/annotate_bollworm_sample.py
+/create_bollwormguardai_report.py
+/update_bollwormguardai_visual_examples.py
