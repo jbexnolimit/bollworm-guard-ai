@@ -52,7 +52,7 @@ See [Test Results](docs/TEST-RESULTS.md) for class-level metrics, validation res
 
 The project used a dataset from [Roboflow Universe — DataAnalytics-Iroal](https://universe.roboflow.com/dataanalytics-iroal/dataset-dbdo0).
 
-The existing project documentation identifies the source dataset as licensed under **Creative Commons Attribution 4.0 International (CC BY 4.0)**. Anyone redistributing dataset materials or derivatives should verify the source license and preserve the required attribution.
+The source dataset metadata identifies it as licensed under **Creative Commons Attribution 4.0 International (CC BY 4.0)**. Source: [Roboflow Universe — DataAnalytics-Iroal](https://universe.roboflow.com/dataanalytics-iroal/dataset-dbdo0). Preserve the required attribution and license information for material covered by that license. The provenance and redistribution terms of the prepared datasets and derived assets must be checked separately.
 
 The prepared detection dataset contains 1,850 images:
 
@@ -65,7 +65,7 @@ The prepared detection dataset contains 1,850 images:
 
 Polygon annotations were converted to bounding boxes where necessary. The original egg class was excluded from the prepared dataset because it had very few annotations.
 
-The datasets and generated training outputs are intentionally excluded from this repository by `.gitignore`. They must be obtained separately to reproduce the complete training workflow.
+Prepared datasets and generated training outputs are excluded from this repository by .gitignore. Obtain datasets separately and verify their provenance and redistribution permissions before use.
 
 ## Getting started
 
@@ -120,7 +120,7 @@ The desktop application is configured with these checkpoint filenames:
 - `models/hardneg-curated-v2.pt`
 - `models/finetuned-candidate.pt`
 
-**Model weights are not distributed in this repository.** Obtain or train a checkpoint only when you have the right to use and redistribute it as applicable, then place the required files in the local `models/` directory. The desktop application reports an error when a selected checkpoint is missing. The alert-simulation CLI accepts a checkpoint path through `--model`.
+**Model weights are not distributed in this repository.** Obtain or train a checkpoint only when you have the applicable rights, then place the required files in the local `models/` directory. The desktop application reports an error when a selected checkpoint is missing. The alert-simulation CLI accepts a checkpoint path through `--model`.
 
 The checkpoints represent different experiments; the presence of a checkpoint does not mean it performs best for every class or scenario. Consult the test results and review model behavior before selecting a checkpoint. Dataset-specific metrics do not establish field reliability.
 
@@ -148,6 +148,6 @@ Do not use model detections alone as the basis for pesticide application or othe
 
 ## Repository scope
 
-The repository is intended to contain application source code, selected documentation, and reproducible dependency information. Model checkpoints are excluded and must be obtained separately.
+The repository contains application source code, selected documentation, and dependency information.
 
-Large datasets, training runs, local virtual environments, backups, and the demonstration video are excluded from version control. The source-code license has not yet been selected; no license for the application code should be inferred from the dataset license.
+Datasets, model checkpoints, generated training runs, local virtual environments, backups, and demonstration videos are excluded from version control. The source-code license has not yet been selected; no license for the application code should be inferred from the dataset license.

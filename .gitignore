@@ -19,14 +19,9 @@ htmlcov/
 *.key
 
 # Datasets and generated training outputs
-DataSet-1/
-DataSet-1-detection/
-DataSet-1-two-class/
 runs/
-yolov8n.pt
 
 # Local datasets and data assets pending redistribution review
-data/
 
 # Large video assets pending redistribution review
 data/videos/
@@ -59,9 +54,29 @@ src/*.safety-backup-*
 src/*.backup-*
 src/*.backup-hardware-*
 # Public repository exclusions pending review
-models/*.pt
 documentation_examples/
 /BollwormGuardAI_Research_Project_Documentation*.docx
 /annotate_bollworm_sample.py
 /create_bollwormguardai_report.py
 /update_bollwormguardai_visual_examples.py
+
+# Exclude large videos
+*.avi
+*.mp4
+*.webm
+
+# Exclude dataset caches and quarantined overlap data
+*.cache
+data/dataset-overlap-quarantine/
+
+# Exclude generic pretrained checkpoint at repository root
+/yolov8n.pt
+
+# Keep datasets local until redistribution permissions are verified
+/DataSet-1/
+/DataSet-1-detection/
+/DataSet-1-two-class/
+/data/
+
+# Keep model checkpoints local until redistribution terms are verified
+/models/*.pt
