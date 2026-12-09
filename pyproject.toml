@@ -1,0 +1,9 @@
+[tool.pyside6.deploy]
+title = "BollwormGuardAI"
+input_file = "src/desktop_app.py"
+exec_directory = "macos-build"
+mode = "standalone"
+
+extra_args = "--include-package=ultralytics --include-package-data=ultralytics --include-package=torch --include-package=torchvision --include-package=cv2 --include-package=serial --include-data-dir=models=models --include-data-files=data/videos/fall-armyworm-farm-test.mp4=data/videos/fall-armyworm-farm-test.mp4"
+
+macos_permissions = "NSCameraUsageDescription:Allow Bollworm Guard AI to access the camera for live crop monitoring."

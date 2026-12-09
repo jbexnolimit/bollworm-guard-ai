@@ -29,7 +29,15 @@ from PySide6.QtWidgets import (
 )
 
 
-ROOT = Path(__file__).resolve().parent.parent
+def application_resource_root():
+    """Locate bundled resources in Nuitka or the source project root."""
+    try:
+        return Path(__compiled__.python_runtime_dir)
+    except NameError:
+        return Path(__file__).resolve().parent.parent
+
+
+ROOT = application_resource_root()
 
 MODELS = {
     "Hard-negative curated v1 (evaluation candidate)": (
@@ -59,6 +67,20 @@ COOLDOWN_SECONDS = 10
 REARM_FRAMES = 30
 DUPLICATE_WINDOW_SECONDS = 2.5
 MAX_ALERT_HISTORY = 100
+
+def select_inference_device():
+    """Select CUDA, Apple MPS, or CPU based on runtime availability."""
+    import torch
+
+    if torch.cuda.is_available():
+        return 0
+
+    mps_backend = getattr(torch.backends, "mps", None)
+    if mps_backend is not None and mps_backend.is_available():
+        return "mps"
+
+    return "cpu"
+
 
 
 
@@ -262,6 +284,7 @@ class DetectionWorker(QThread):
         try:
             self.set_state("Loading AI model...")
             model = YOLO(str(self.model_path))
+            self.inference_device = select_inference_device()
 
             if isinstance(self.source, int) and sys.platform.startswith("linux"):
                 # WSL webcam: force MJPEG to avoid green/corrupted frames.
@@ -273,8 +296,19 @@ class DetectionWorker(QThread):
                     )
                     capture.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
                     capture.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+
+            elif isinstance(self.source, int) and sys.platform == "darwin":
+                # Native macOS camera capture through AVFoundation.
+                capture = cv2.VideoCapture(
+                    self.source,
+                    cv2.CAP_AVFOUNDATION,
+                )
+                if capture.isOpened():
+                    capture.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+                    capture.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+
             else:
-                # Preserve default capture behavior for videos and macOS.
+                # Video files use OpenCV's automatically selected backend.
                 capture = cv2.VideoCapture(self.source)
 
             if not capture.isOpened():
@@ -313,13 +347,33 @@ class DetectionWorker(QThread):
                     else None
                 )
 
-                result = model.predict(
-                    source=frame,
-                    device="cpu",
-                    imgsz=416,
-                    conf=self.confidence,
-                    verbose=False,
-                )[0]
+                try:
+                    result = model.predict(
+                        source=frame,
+                        device=self.inference_device,
+                        imgsz=416,
+                        conf=self.confidence,
+                        verbose=False,
+                    )[0]
+
+                except RuntimeError:
+                    if self.inference_device != "mps":
+                        raise
+
+                    # Some model operations may not be supported by MPS.
+                    # Retry on CPU instead of terminating detection.
+                    self.inference_device = "cpu"
+                    self.status_changed.emit(
+                        "MPS inference failed; switched to CPU fallback."
+                    )
+
+                    result = model.predict(
+                        source=frame,
+                        device="cpu",
+                        imgsz=416,
+                        conf=self.confidence,
+                        verbose=False,
+                    )[0]
 
                 # Show only pest-related classes in the monitoring UI.
                 # Keep the trained model unchanged; filter its predictions.
