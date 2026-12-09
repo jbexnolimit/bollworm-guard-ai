@@ -1,6 +1,9 @@
 name: Build BollwormGuardAI - Apple Silicon
 
 on:
+  push:
+    branches:
+      - macos-packaging-prep
   workflow_dispatch:
 
 permissions:
