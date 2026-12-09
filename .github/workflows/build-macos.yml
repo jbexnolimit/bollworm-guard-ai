@@ -11,9 +11,9 @@ permissions:
 
 jobs:
   build:
-    name: Build standalone macOS application
+    name: Package standalone macOS application
     runs-on: macos-15
-    timeout-minutes: 180
+    timeout-minutes: 120
 
     steps:
       - name: Checkout project
@@ -25,23 +25,19 @@ jobs:
           python-version: "3.12"
           architecture: "arm64"
 
-      - name: Verify build machine
+      - name: Verify Apple Silicon environment
         run: |
+          set -e
+          test "$(uname -m)" = "arm64"
           echo "Architecture: $(uname -m)"
           echo "macOS: $(sw_vers -productVersion)"
           python --version
-          xcode-select -p
 
-          test "$(uname -m)" = "arm64"
-
-      - name: Install PyTorch and application dependencies
+      - name: Install application dependencies
         run: |
           python -m pip install --upgrade pip setuptools wheel
-
-          python -m pip install torch torchvision
-
           python -m pip install -r requirements-macos.txt
-
+          python -m pip install "pyinstaller==6.22.3"
           python -m pip check
 
       - name: Inspect Apple GPU support
@@ -54,13 +50,9 @@ jobs:
           print("PyTorch:", torch.__version__)
           print("MPS built:", torch.backends.mps.is_built())
           print("MPS available:", torch.backends.mps.is_available())
-          print(
-              "Inference device:",
-              "mps" if torch.backends.mps.is_available() else "cpu"
-          )
           PY
 
-      - name: Test all trained models and demo inference
+      - name: Test all models and sample inference
         run: |
           python - <<'PY'
           from pathlib import Path
@@ -76,27 +68,22 @@ jobs:
           }
 
           model_paths = sorted(Path("models").glob("*.pt"))
-
-          assert len(model_paths) == 5, (
-              f"Expected five models, found {len(model_paths)}"
-          )
+          assert len(model_paths) == 5
 
           for path in model_paths:
               model = YOLO(str(path))
-
               assert model.task == "detect"
               assert model.names == expected
-
               print("PASS:", path.name)
               del model
               gc.collect()
 
-          video = "data/videos/fall-armyworm-farm-test.mp4"
-          capture = cv2.VideoCapture(video)
-          ok, frame = capture.read()
-          capture.release()
-
-          assert ok, "Unable to read demo video."
+          video = cv2.VideoCapture(
+              "data/videos/fall-armyworm-farm-test.mp4"
+          )
+          ok, frame = video.read()
+          video.release()
+          assert ok, "Demo video cannot be read."
 
           model = YOLO("models/hardneg-curated-v1.pt")
           device = "mps" if torch.backends.mps.is_available() else "cpu"
@@ -112,12 +99,10 @@ jobs:
           except (RuntimeError, NotImplementedError):
               if device != "mps":
                   raise
-
-              print("MPS operation unsupported; testing CPU fallback.")
               device = "cpu"
               result = model.predict(
                   frame,
-                  device="cpu",
+                  device=device,
                   imgsz=416,
                   conf=0.50,
                   verbose=False,
@@ -125,89 +110,94 @@ jobs:
 
           print("Inference device:", device)
           print("Inference test: PASS")
-          print(
-              "Objects detected:",
-              len(result.boxes) if result.boxes is not None else 0
-          )
+          print("Objects detected:",
+                len(result.boxes) if result.boxes is not None else 0)
           PY
 
-      - name: Initialize PySide6 deployment
+      - name: Build macOS application with PyInstaller
         run: |
-          pyside6-deploy src/desktop_app.py --init
+          python -m PyInstaller \
+            --noconfirm \
+            --clean \
+            --windowed \
+            --onedir \
+            --name BollwormGuardAI \
+            --osx-bundle-identifier com.bollwormguardai.desktop \
+            --add-data "models:models" \
+            --add-data "data/videos/fall-armyworm-farm-test.mp4:data/videos" \
+            --collect-all ultralytics \
+            --collect-all torch \
+            --collect-all torchvision \
+            --collect-binaries cv2 \
+            --collect-all serial \
+            src/desktop_app.py
 
-      - name: Build standalone macOS application
+      - name: Add macOS camera permission
         run: |
-          pyside6-deploy \
-            src/desktop_app.py \
-            --force \
-            --verbose \
-            --mode standalone
+          APP_PATH="dist/BollwormGuardAI.app"
+          PLIST="$APP_PATH/Contents/Info.plist"
 
-      - name: Verify application bundle and resources
+          test -d "$APP_PATH"
+          test -f "$PLIST"
+
+          /usr/libexec/PlistBuddy \
+            -c "Add :NSCameraUsageDescription string 'Allow Bollworm Guard AI to access the camera for live crop monitoring.'" \
+            "$PLIST" || \
+          /usr/libexec/PlistBuddy \
+            -c "Set :NSCameraUsageDescription 'Allow Bollworm Guard AI to access the camera for live crop monitoring.'" \
+            "$PLIST"
+
+          plutil -lint "$PLIST"
+
+      - name: Verify standalone application resources
         run: |
-          APP_PATH="$(
-            find macos-build -type d \
-              -name "BollwormGuardAI.app" \
-              -print -quit
-          )"
+          set -e
 
-          if [[ -z "$APP_PATH" ]]; then
-            echo "ERROR: Application bundle not found."
-            find macos-build -maxdepth 4 -print
-            exit 1
-          fi
+          APP_PATH="dist/BollwormGuardAI.app"
 
           echo "Application: $APP_PATH"
 
-          PLIST="$APP_PATH/Contents/Info.plist"
-
-          test -f "$PLIST"
-          plutil -lint "$PLIST"
-
-          echo "Checking camera permission..."
-          /usr/libexec/PlistBuddy \
-            -c "Print :NSCameraUsageDescription" "$PLIST"
-
-          echo "Checking all five models..."
-          MODEL_COUNT="$(
-            find "$APP_PATH/Contents" \
-              -type f -name "*.pt" | wc -l | tr -d ' '
-          )"
+          echo "Checking model files..."
+          MODEL_COUNT=$(
+            find "$APP_PATH" -type f -name "*.pt" | wc -l | tr -d ' '
+          )
 
           echo "Models found: $MODEL_COUNT"
           test "$MODEL_COUNT" -eq 5
 
-          echo "Checking bundled demo video..."
-          VIDEO="$(
-            find "$APP_PATH/Contents" \
-              -type f -name "fall-armyworm-farm-test.mp4" \
-              -print -quit
-          )"
+          echo "Checking demo video..."
+          VIDEO=$(
+            find "$APP_PATH" -type f \
+              -name "fall-armyworm-farm-test.mp4" -print -quit
+          )
 
           test -n "$VIDEO"
-          echo "Demo video: $VIDEO"
+          echo "Video: $VIDEO"
 
-      - name: Archive macOS application
+          echo "Checking camera permission..."
+          /usr/libexec/PlistBuddy \
+            -c "Print :NSCameraUsageDescription" \
+            "$APP_PATH/Contents/Info.plist"
+
+          echo "Checking ARM64 executable..."
+          file "$APP_PATH/Contents/MacOS/BollwormGuardAI"
+
+          echo "PASS: Bundle resource checks."
+
+      - name: Archive standalone macOS application
         run: |
-          APP_PATH="$(
-            find macos-build -type d \
-              -name "BollwormGuardAI.app" \
-              -print -quit
-          )"
-
           mkdir -p "$RUNNER_TEMP/mac-package"
 
-          tar -czf \
-            "$RUNNER_TEMP/mac-package/BollwormGuardAI-macOS-arm64.tar.gz" \
-            -C "$(dirname "$APP_PATH")" \
-            "$(basename "$APP_PATH")"
+          ditto -c -k --sequesterRsrc --keepParent \
+            "dist/BollwormGuardAI.app" \
+            "$RUNNER_TEMP/mac-package/BollwormGuardAI-Mac-AppleSilicon.zip"
 
           ls -lh "$RUNNER_TEMP/mac-package/"
 
       - name: Upload compiled application
         uses: actions/upload-artifact@v4
         with:
-          name: BollwormGuardAI-macOS-arm64-app
-          path: ${{ runner.temp }}/mac-package/BollwormGuardAI-macOS-arm64.tar.gz
+          name: BollwormGuardAI-Mac-AppleSilicon
+          path: ${{ runner.temp }}/mac-package/BollwormGuardAI-Mac-AppleSilicon.zip
           if-no-files-found: error
           retention-days: 7

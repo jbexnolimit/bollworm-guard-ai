@@ -30,11 +30,22 @@ from PySide6.QtWidgets import (
 
 
 def application_resource_root():
-    """Locate bundled resources in Nuitka or the source project root."""
+    """Locate resources in PyInstaller, Nuitka, or source mode."""
+
+    # PyInstaller standalone application.
+    if getattr(sys, "frozen", False):
+        bundle_root = getattr(sys, "_MEIPASS", None)
+        if bundle_root:
+            return Path(bundle_root)
+
+    # Nuitka standalone application.
     try:
         return Path(__compiled__.python_runtime_dir)
     except NameError:
-        return Path(__file__).resolve().parent.parent
+        pass
+
+    # Normal source development.
+    return Path(__file__).resolve().parent.parent
 
 
 ROOT = application_resource_root()
@@ -356,7 +367,7 @@ class DetectionWorker(QThread):
                         verbose=False,
                     )[0]
 
-                except RuntimeError:
+                except (RuntimeError, NotImplementedError):
                     if self.inference_device != "mps":
                         raise
 
